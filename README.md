@@ -49,6 +49,24 @@ const output = Mustache.render("{{title}} spends {{calc}}", view);
 
 In this example, the `Mustache.render` function takes two parameters: 1) the [mustache](http://mustache.github.io/) template and 2) a `view` object that contains the data and code needed to render the template.
 
+### Browser builds
+
+For a classic browser script, use `mustache.min.js` from the published npm package. It exposes `window.Mustache`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/mustache@4.2.0/mustache.min.js"></script>
+```
+
+For a browser ES module, import the default export from `mustache.mjs` instead:
+
+```html
+<script type="module">
+  import Mustache from 'https://cdn.jsdelivr.net/npm/mustache@4.2.0/mustache.mjs';
+</script>
+```
+
+CDN paths are not interchangeable: the cdnjs file named `mustache.min.js` for version 4.2.0 contains an ES module and won't load in a classic `<script>`. The URLs above specify the matching files from the npm package.
+
 ## Templates
 
 A [mustache](http://mustache.github.io/) template is a string that contains any number of mustache tags. Tags are indicated by the double mustaches that surround them. `{{person}}` is a tag, as is `{{#person}}`. In both examples we refer to `person` as the tag's key. There are several types of tags available in mustache.js, described below.
@@ -77,7 +95,7 @@ function renderHello() {
       Hello {{ name }}!
     </script>
 
-    <script src="https://unpkg.com/mustache@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mustache@4.2.0/mustache.min.js"></script>
     <script src="render.js"></script>
   </body>
 </html>
