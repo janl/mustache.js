@@ -24,12 +24,32 @@ function escapeRegExp (string) {
   return string.replace(/[\-\[\]{}()*+?.,\\\^$|#\s]/g, '\\$&');
 }
 
+var objectPrototype = Object.prototype;
+
+function hasOwnProperty (obj, propName) {
+  return objectPrototype.hasOwnProperty.call(obj, propName);
+}
+
+/**
+ * Checks whether a property is only available on an object because it is
+ * built into `Object.prototype`, e.g. `toString` or `constructor`
+ */
+function isObjectPrototypeProperty (obj, propName) {
+  if (!hasOwnProperty(objectPrototype, propName)) return false;
+  while (obj && obj !== objectPrototype) {
+    if (hasOwnProperty(obj, propName)) return false;
+    obj = Object.getPrototypeOf(obj);
+  }
+  return true;
+}
+
 /**
  * Null safe way of checking whether or not an object,
- * including its prototype, has a given property
+ * including its prototype, has a given property. Properties which
+ * every object inherits from `Object.prototype` are ignored.
  */
 function hasProperty (obj, propName) {
-  return obj != null && typeof obj === 'object' && (propName in obj);
+  return obj != null && typeof obj === 'object' && (propName in obj) && !isObjectPrototypeProperty(obj, propName);
 }
 
 /**
@@ -394,7 +414,7 @@ Context.prototype.lookup = function lookup (name) {
   var cache = this.cache;
 
   var value;
-  if (cache.hasOwnProperty(name)) {
+  if (hasOwnProperty(cache, name)) {
     value = cache[name];
   } else {
     var context = this, intermediateValue, names, index, lookupHit = false;
