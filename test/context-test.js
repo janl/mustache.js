@@ -15,6 +15,20 @@ describe('A new Mustache.Context', function () {
     assert.equal(context.lookup('a.b'), 'b');
   });
 
+  it('does not lookup properties inherited from Object.prototype', function () {
+    ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__', 'a.toString'].forEach(function (name) {
+      assert.strictEqual(context.lookup(name), undefined);
+    });
+    assert.equal(context.lookup('name'), 'parent');
+  });
+
+  it('is able to lookup overridden Object.prototype properties', function () {
+    function View () {}
+    View.prototype.toString = function () { return 'custom'; };
+    assert.equal(new Context(new View()).lookup('toString'), 'custom');
+    assert.equal(new Context({ valueOf: 'own' }).lookup('valueOf'), 'own');
+  });
+
   describe('when pushed', function () {
     beforeEach(function () {
       context = context.push({ name: 'child', c: { d: 'd' } });
