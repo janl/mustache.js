@@ -227,6 +227,51 @@ describe('Mustache.render', function () {
     });
   });
 
+  describe('higher-order section delimiters', function () {
+    var view = {
+      name: 'Ada',
+      wrap: function () {
+        return function (text, render) { return render(text); };
+      }
+    };
+
+    it('starts with the opening delimiters even when they change inside the section', function () {
+      var template = '{{=<% %>=}}<%#wrap%><%name%><%=[[ ]]=%> [[name]][[/wrap]]';
+      assert.equal(Mustache.render(template, view), 'Ada Ada');
+    });
+
+    it('keeps the original partial delimiters and escape function across nested renders', function () {
+      var config = {
+        tags: ['[[', ']]'],
+        escape: function (value) { return '(' + value + ')'; }
+      };
+      var template = '[[={{ }}=]]{{#wrap}}{{#wrap}}{{name}} {{>p}}{{/wrap}}{{/wrap}}';
+      var partials = { p: '[[name]] {{name}}' };
+      assert.equal(Mustache.render(template, view, partials, config), '(Ada) (Ada) {{name}}');
+      assert.deepEqual(config.tags, ['[[', ']]']);
+    });
+
+    it('keeps the cached opening delimiters when the caller reuses a tags array', function () {
+      var template = '<%#wrap%><%name%><%/wrap%>';
+      var tags = ['<%', '%>'];
+      Mustache.parse(template, tags);
+      tags[0] = '[[';
+      assert.equal(Mustache.render(template, view, {}, ['<%', '%>']), 'Ada');
+    });
+
+    it('uses the local delimiters for arbitrary callback input without leaking through the cache', function () {
+      var data = {
+        name: 'Ada',
+        wrap: function () {
+          return function (text, render) { return render('{{name}} <%name%>'); };
+        }
+      };
+      var template = '{{#wrap}}{{/wrap}}|{{=<% %>=}}<%#wrap%><%/wrap%>';
+      assert.equal(Mustache.render(template, data), 'Ada <%name%>|{{name}} Ada');
+      assert.equal(Mustache.render(template, data), 'Ada <%name%>|{{name}} Ada');
+    });
+  });
+
   tests.forEach(function (test) {
     var view = eval(test.view);
 

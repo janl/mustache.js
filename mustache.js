@@ -4,6 +4,7 @@
  */
 
 var objectToString = Object.prototype.toString;
+var defaultTags = [ '{{', '}}' ];
 var isArray = Array.isArray || function isArrayPolyfill (object) {
   return objectToString.call(object) === '[object Array]';
 };
@@ -100,7 +101,9 @@ var tagRe = /#|\^|\/|>|\{|&|=|!/;
  *
  * Tokens that are the root node of a subtree contain two more elements: 1) an
  * array of tokens in the subtree and 2) the index in the original template at
- * which the closing tag for that section begins.
+ * which the closing tag for that section begins. A # section opened with
+ * non-standard delimiters also stores that pair in the seventh element so
+ * that its render callback can parse text in the same scope.
  *
  * Tokens for partials also contain two more elements: 1) a string value of
  * indendation prior to that tag and 2) the index of that tag on that line -
@@ -132,7 +135,7 @@ function parseTemplate (template, tags) {
     nonSpace = false;
   }
 
-  var openingTagRe, closingTagRe, closingCurlyRe;
+  var openingTagRe, closingTagRe, closingCurlyRe, sectionTags;
   function compileTags (tagsToCompile) {
     if (typeof tagsToCompile === 'string')
       tagsToCompile = tagsToCompile.split(spaceRe, 2);
@@ -140,6 +143,9 @@ function parseTemplate (template, tags) {
     if (!isArray(tagsToCompile) || tagsToCompile.length !== 2)
       throw new Error('Invalid tags: ' + tagsToCompile);
 
+    // Snapshot the pair once per delimiter change, not once per section.
+    sectionTags = tagsToCompile[0] === defaultTags[0] && tagsToCompile[1] === defaultTags[1]
+      ? undefined : tagsToCompile.slice();
     openingTagRe = new RegExp(escapeRegExp(tagsToCompile[0]) + '\\s*');
     closingTagRe = new RegExp('\\s*' + escapeRegExp(tagsToCompile[1]));
     closingCurlyRe = new RegExp('\\s*' + escapeRegExp('}' + tagsToCompile[1]));
@@ -219,6 +225,8 @@ function parseTemplate (template, tags) {
     tokens.push(token);
 
     if (type === '#' || type === '^') {
+      if (type === '#' && sectionTags)
+        token[6] = sectionTags;
       sections.push(token);
     } else if (type === '/') {
       // Check section nesting.
@@ -590,7 +598,10 @@ Writer.prototype.renderSection = function renderSection (token, context, partial
   // This function is used to render an arbitrary template
   // in the current context by higher-order sections.
   function subRender (template) {
-    return self.render(template, context, partials, config);
+    // Only the callback's template inherits the delimiters at section open.
+    // Partials still start with the caller's original configuration.
+    var tokens = self.parse(template, token[6] || defaultTags);
+    return self.renderTokens(tokens, context, partials, template, config);
   }
 
   if (!value) return;
@@ -695,7 +706,7 @@ Writer.prototype.getConfigEscape = function getConfigEscape (config) {
 var mustache = {
   name: 'mustache.js',
   version: '4.2.0',
-  tags: [ '{{', '}}' ],
+  tags: defaultTags.slice(),
   clearCache: undefined,
   escape: undefined,
   parse: undefined,
